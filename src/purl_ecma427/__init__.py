@@ -10,11 +10,13 @@
 
 from __future__ import annotations
 
+from ._casing import UNICODE_VERSION
 from ._core import PackageURL, PurlError, build, canonicalize, is_registered_type, is_valid, parse
 from ._types import SPEC_COMMIT
 
 __all__ = [
     "SPEC_COMMIT",
+    "UNICODE_VERSION",
     "PackageURL",
     "PurlError",
     "build",
@@ -24,4 +26,4 @@ __all__ = [
     "parse",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

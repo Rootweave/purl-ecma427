@@ -3,13 +3,15 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.1 - 2026-12-20
 
+- Case folding now uses Unicode 16.0 case tables shipped with the package
+  (ECMA-427 5.5), so canonical strings no longer depend on the runtime's
+  Unicode version (found by the review of the Rust port; about 75 code points,
+  such as U+A7CC and U+019B, and final-sigma contexts next to them, differed).
+  `UNICODE_VERSION` names the version.
 - An empty version (`pkg:chrome-extension/<id>@`) counts as no version; it
-  used to fail the chrome-extension version pattern (found by the review of
-  the Rust port).
-- Documented that case folding follows the runtime's Unicode version
-  (pinned Unicode 16.0 tables are planned).
+  used to fail the chrome-extension version pattern.
 
 ## 0.1.0 - 2026-12-20
 

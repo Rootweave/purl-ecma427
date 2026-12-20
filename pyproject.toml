@@ -49,10 +49,12 @@ addopts = ["--doctest-modules", "--doctest-glob=README.md", "--import-mode=impor
 
 [tool.coverage.run]
 source = ["purl_ecma427"]
+omit = ["*/_casing_data.py"]
 branch = true
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["src/purl_ecma427/_casing_data.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]

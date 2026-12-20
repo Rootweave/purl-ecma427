@@ -75,6 +75,7 @@ True
   compare and hash equal.
 - `SPEC_COMMIT`: the purl-spec commit the type definitions and the suite come
   from.
+- `UNICODE_VERSION`: the Unicode version of the shipped case tables (`"16.0.0"`).
 
 `strict=False` applies the remediations of the suite's "recommended" group
 instead of rejecting: qualifier keys in upper or mixed case are lowercased.
@@ -99,11 +100,11 @@ Everything strict mode accepts, lenient mode accepts with the same result.
 - In the version separator, only an `@` after the last `/` counts, so an
   unencoded npm scope (`pkg:npm/@babel/core`) parses.
 - An empty version (`pkg:pypi/x@`) is the same as no version.
-- Limitation: case folding uses Python's `str.lower()` (the Unicode version of the Python runtime), while ECMA-427 5.5
-  refers to Unicode 16.0. For the few code points whose case mapping differs
-  between Unicode versions (about 75, mostly letters added since Unicode 15),
-  the canonical form can differ between runtimes and from the other ports.
-  The next release ships pinned Unicode 16.0 case tables.
+- Case folding follows Unicode 16.0, the version ECMA-427 5.5 refers to,
+  through case tables generated from the Unicode Character Database and
+  shipped with the package, not the runtime's own Unicode version. The
+  canonical form is therefore the same on every runtime and in every port
+  (Python, JavaScript, Rust); the ports are compared on every code point.
 
 ## Type-specific rules
 
@@ -168,6 +169,7 @@ folding (`brew`, `mlflow`) and the per-type rules of `chrome-extension`,
 ```
 uv run pytest
 python3 -I scripts/update_spec.py /path/to/purl-spec   # refresh types and suite
+python3 -I scripts/generate_casing.py UCD_DIR ../purl-ecma427-js/src ../purl-ecma427-rs/src   # case tables
 ```
 
 ## License

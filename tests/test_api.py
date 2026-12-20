@@ -273,3 +273,37 @@ def test_empty_version_is_no_version() -> None:
     chrome = "pkg:chrome-extension/" + "a" * 32
     assert canonicalize(chrome + "@") == chrome
     assert canonicalize("pkg:pypi/x@") == "pkg:pypi/x"
+
+
+# Case mapping is pinned to Unicode 16.0 (ECMA-427 5.5), whatever the runtime.
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("pkg:pypi/%EA%9F%8E", "pkg:pypi/%EA%9F%8E"),  # U+A7CE: no lowercase in 16.0 (one in 17.0)
+        ("pkg:pypi/%EA%9F%8C", "pkg:pypi/%EA%9F%8D"),  # U+A7CC -> U+A7CD, new in 16.0
+        ("pkg:luarocks/%CA%95%CE%A3", "pkg:luarocks/%CA%95%CF%82"),  # final sigma after a cased letter
+        ("pkg:luarocks/%CE%A3", "pkg:luarocks/%CF%83"),  # a lone capital sigma
+        ("pkg:pypi/%C4%B0", "pkg:pypi/i%CC%87"),  # U+0130: full mapping "i" + U+0307
+    ],
+)
+def test_unicode_16_lowercase(given: str, expected: str) -> None:
+    assert canonicalize(given) == expected
+
+
+def test_unicode_16_uppercase_and_version() -> None:
+    from purl_ecma427 import UNICODE_VERSION
+
+    assert UNICODE_VERSION == "16.0.0"
+    assert canonicalize("pkg:cpan/%C6%9B/x") == "pkg:cpan/%EA%9F%9C/x"  # U+019B -> U+A7DC, new in 16.0
+    assert canonicalize("pkg:cpan/stra%C3%9Fe/x") == "pkg:cpan/STRASSE/x"
+
+
+def test_final_sigma_contexts() -> None:
+    from purl_ecma427._casing import lower
+
+    assert lower("Σ") == "σ"  # nothing before
+    assert lower("AΣ") == "aς"  # cased before, end after
+    assert lower("A'Σ'") == "a'ς'"  # case-ignorable on both sides
+    assert lower("AΣB") == "aσb"  # cased after
+    assert lower("1Σ") == "1σ"  # not cased before
+    assert lower("'Σ") == "'σ"  # only case-ignorable before

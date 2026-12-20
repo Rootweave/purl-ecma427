@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from . import _casing
 from ._types import TYPES
 
 __all__ = ["PackageURL", "PurlError", "build", "canonicalize", "is_registered_type", "is_valid", "parse"]
@@ -60,8 +61,8 @@ def _is_unicode(text: str) -> bool:
 
 
 def _lower(text: str) -> str:
-    """Unicode lowercase, as ECMA-427 5.5 asks for case-insensitive components."""
-    return text.lower()
+    """Unicode 16.0 lowercase, as ECMA-427 5.5 asks, whatever the Python runtime's Unicode version."""
+    return _casing.lower(text)
 
 
 def _ascii_lower(text: str) -> str:
@@ -106,7 +107,7 @@ _PATH_NAME_TYPES = frozenset({"git"})
 # Normalization rules that type definitions state in prose.
 def _pypi_name(name: str) -> str:
     # PEP 503: lowercase, runs of '-', '_' and '.' become a single '-'.
-    return re.sub(r"[-_.]+", "-", name.lower())
+    return re.sub(r"[-_.]+", "-", _lower(name))
 
 
 _PROSE_NAME_RULES = {
@@ -121,7 +122,7 @@ def _check_type_specific(type_: str, namespace_segments: list[str], name: str, q
     """
     if type_ == "cpan":
         # "When present, it represents the CPAN author/publisher ID (CPANID) and shall be uppercase."
-        namespace_segments[:] = [segment.upper() for segment in namespace_segments]
+        namespace_segments[:] = [_casing.upper(segment) for segment in namespace_segments]
     if type_ == "cpan" and "::" in name:
         # "A distribution name shall not contain the string '::'" (a module name is not a distribution).
         raise PurlError(f"a cpan name is a distribution name and cannot contain '::': {name!r}")
