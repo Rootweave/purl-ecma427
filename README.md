@@ -86,8 +86,13 @@ Everything strict mode accepts, lenient mode accepts with the same result.
 - Namespace and subpath segments that are empty are dropped; `.` and `..`
   subpath segments are dropped; a segment that contains `/` after decoding is
   an error.
-- Qualifiers with an empty value are dropped; qualifiers are sorted by key;
+- Qualifiers with an empty value are dropped (before keys are checked, as a
+  pair with an empty value counts as absent); qualifiers are sorted by key;
   duplicate keys are an error.
+- Leading and trailing `/` of a name are not significant and are removed.
+- The scheme, the type and qualifier keys are ASCII; only `A`-`Z` are folded
+  to lowercase in them. Case-insensitive components of registered types use
+  Unicode lowercase (ECMA-427 5.5).
 - Percent-encoding: everything except ASCII letters, digits, `.-_~` and the
   colon is encoded (UTF-8), including `/` and `,` inside values. Invalid
   `%` escapes and bytes that are not UTF-8 are errors.
@@ -97,18 +102,18 @@ Everything strict mode accepts, lenient mode accepts with the same result.
 ## Type-specific rules
 
 From the structured fields of each registered type definition: namespace
-requirement (required or prohibited), case-insensitive namespace, name and
-version (lowercased), permitted characters (as JSON Schema `pattern`), and
-required qualifiers.
+requirement (required or prohibited), case-insensitive namespace, name,
+version and subpath (lowercased), permitted characters (ECMA-262 patterns,
+searched as JSON Schema does), and required qualifiers.
 
 From the prose of type definitions, implemented by hand:
 
 | Type | Rule |
 |---|---|
 | pypi | name lowercased and runs of `-`, `_`, `.` replaced by `-` (PEP 503) |
-| cpan | the name is a distribution name and must not contain `::` |
+| cpan | the name is a distribution name and must not contain `::`; the namespace (author ID) is uppercased |
 | git | the namespace is the host; the rest of the path is the name (`pkg:git/codeberg.org/forgejo/forgejo`) |
-| mlflow | names on Databricks servers (from `repository_url`) are lowercased |
+| mlflow | names on Databricks servers (a `repository_url` host on `databricks.com` or `azuredatabricks.net`) are lowercased |
 | swift | the namespace must contain host and owner |
 
 Not implemented, because they are not mechanical or not covered by the suite:

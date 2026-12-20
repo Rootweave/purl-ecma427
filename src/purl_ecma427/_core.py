@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -32,6 +31,8 @@ def _encode(text: str) -> str:
 
 
 def _decode(text: str, what: str) -> str:
+    if not _is_unicode(text):
+        raise PurlError(f"{what} is not valid Unicode text: {text!r}")
     if _PERCENT_RE.search(text):
         raise PurlError(f"invalid percent-encoding in {what}: {text!r}")
     out = bytearray()
@@ -50,8 +51,51 @@ def _decode(text: str, what: str) -> str:
         raise PurlError(f"{what} is not UTF-8 after percent-decoding: {text!r}") from exc
 
 
+def _is_unicode(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _lower(text: str) -> str:
+    """Unicode lowercase, as ECMA-427 5.5 asks for case-insensitive components."""
     return text.lower()
+
+
+def _ascii_lower(text: str) -> str:
+    """Lowercase A-Z only: for the scheme, the type and qualifier keys, which are ASCII by definition."""
+    return text.translate(_ASCII_LOWER)
+
+
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _ecma_pattern(pattern: str) -> re.Pattern[str]:
+    """Compile a type definition pattern (ECMA-262 dialect) with Python's re.
+
+    re.ASCII gives \\d and \\w their ECMA-262 meaning; '$' outside a character
+    class becomes \\Z, because Python's '$' also matches before a final newline.
+    """
+    out = []
+    i = 0
+    in_class = False
+    while i < len(pattern):
+        char = pattern[i]
+        if char == "\\":
+            out.append(pattern[i : i + 2])
+            i += 2
+            continue
+        if char == "[":
+            in_class = True
+        elif char == "]":
+            in_class = False
+        elif char == "$" and not in_class:
+            char = r"\Z"
+        out.append(char)
+        i += 1
+    return re.compile("".join(out), re.ASCII)
 
 
 # Types whose name is a path ("repository name with owner"): only the first
@@ -71,19 +115,44 @@ _PROSE_NAME_RULES = {
 
 
 def _check_type_specific(type_: str, namespace_segments: list[str], name: str, qualifiers: dict[str, str]) -> str:
-    """Rules that type definitions state in prose. Returns the (possibly normalized) name."""
+    """Rules that type definitions state in prose. Returns the (possibly normalized) name.
+
+    May normalize ``namespace_segments`` in place.
+    """
+    if type_ == "cpan":
+        # "When present, it represents the CPAN author/publisher ID (CPANID) and shall be uppercase."
+        namespace_segments[:] = [segment.upper() for segment in namespace_segments]
     if type_ == "cpan" and "::" in name:
         # "A distribution name shall not contain the string '::'" (a module name is not a distribution).
         raise PurlError(f"a cpan name is a distribution name and cannot contain '::': {name!r}")
     if type_ == "swift" and len(namespace_segments) < 2:
         # "The namespace is source host and user/organization and is required."
         raise PurlError("a swift namespace is the source host and the user or organization")
-    if type_ == "mlflow":
+    if type_ == "mlflow" and _is_databricks(qualifiers.get("repository_url", "")):
         # Databricks model names are case insensitive and lowercased; others are kept as-is.
-        host = urllib.parse.urlsplit(qualifiers.get("repository_url", "")).hostname or ""
-        if "databricks" in host:
-            name = name.lower()
+        name = _lower(name)
     return name
+
+
+_DATABRICKS_DOMAINS = ("databricks.com", "azuredatabricks.net")
+
+
+def _url_host(url: str) -> str:
+    """The host of a URL, lowercased (ASCII), without userinfo, port or trailing dot.
+
+    Deliberately simple and identical in the JavaScript port: no IDNA, no
+    percent-decoding. A URL without "://" is read as starting with its host.
+    """
+    rest = url.split("://", 1)[1] if "://" in url else url
+    authority = re.split(r"[/?#]", rest, maxsplit=1)[0]
+    host = authority.rpartition("@")[2]
+    host = re.sub(r":[0-9]*\Z", "", host)
+    return _ascii_lower(host).rstrip(".")
+
+
+def _is_databricks(url: str) -> bool:
+    host = _url_host(url)
+    return any(host == domain or host.endswith("." + domain) for domain in _DATABRICKS_DOMAINS)
 
 
 @dataclass(frozen=True, repr=False)
@@ -170,18 +239,21 @@ def _finish(
     """Validate decoded components against ECMA-427 and the type definition, and normalize them."""
     if not _TYPE_RE.fullmatch(type_):
         raise PurlError(f"invalid type {type_!r}")
-    type_ = type_.lower()
-    if type_ in _PATH_NAME_TYPES and len(namespace_segments) > 1:
-        name = "/".join(namespace_segments[1:] + [name])
-        namespace_segments = namespace_segments[:1]
-    rules = TYPES.get(type_)
+    type_ = _ascii_lower(type_)
+    # 5.6.4: leading and trailing slashes of a name are not significant.
+    name = name.strip("/")
     if not name:
         raise PurlError("a name is required")
+    if type_ in _PATH_NAME_TYPES:
+        # The name is a path: namespace segments after the host belong to it,
+        # and empty segments are dropped as in any path.
+        path = [segment for segment in [*namespace_segments[1:], *name.split("/")] if segment]
+        name = "/".join(path)
+        namespace_segments = namespace_segments[:1]
+    rules = TYPES.get(type_)
     for text in (*namespace_segments, name, version or "", *qualifiers.values(), *subpath_segments):
-        try:
-            text.encode("utf-8")
-        except UnicodeEncodeError as exc:
-            raise PurlError(f"not valid Unicode text: {text!r}") from exc
+        if not _is_unicode(text):
+            raise PurlError(f"not valid Unicode text: {text!r}")
     for key in qualifiers:
         if not _KEY_RE.fullmatch(key):
             raise PurlError(f"invalid qualifier key {key!r}")
@@ -192,6 +264,8 @@ def _finish(
             name = _lower(name)
         if version is not None and rules["version"]["lowercase"]:
             version = _lower(version)
+        if rules["subpath"]["lowercase"]:
+            subpath_segments = [_lower(segment) for segment in subpath_segments]
         prose = _PROSE_NAME_RULES.get(type_)
         if prose is not None:
             name = prose(name)
@@ -207,7 +281,8 @@ def _finish(
             raise PurlError(f"type {type_!r} does not allow a version")
         for component, value in (("name", name), ("version", version)):
             pattern = rules[component]["permitted"]
-            if value is not None and pattern is not None and re.search(pattern, value) is None:
+            # JSON Schema "pattern" semantics: an unanchored ECMA-262 search, so \d means ASCII digits.
+            if value is not None and pattern is not None and _ecma_pattern(pattern).search(value) is None:
                 raise PurlError(f"{component} {value!r} is not permitted for type {type_!r}")
         for key in rules["required_qualifiers"]:
             if key not in qualifiers:
@@ -275,14 +350,17 @@ def parse(purl: str, *, strict: bool = True) -> PackageURL:
             if not equals:
                 raise PurlError(f"qualifier without '=': {pair!r}")
             if not strict:
-                key = key.lower()
+                key = _ascii_lower(key)
             value = _decode(value_raw, f"qualifier {key!r}")
+            # 5.6.6: a pair with an empty value is the same as no pair, so it
+            # is discarded before keys are checked for uniqueness.
+            if not value:
+                continue
             if key in qualifiers:
                 raise PurlError(f"qualifier {key!r} appears more than once")
-            if value:
-                qualifiers[key] = value
+            qualifiers[key] = value
     scheme, colon, remainder = remainder.partition(":")
-    if not colon or scheme.lower() != "pkg":
+    if not colon or _ascii_lower(scheme) != "pkg":
         raise PurlError(f"a PURL starts with 'pkg:': {purl!r}")
     remainder = remainder.lstrip("/")
     type_, slash, remainder = remainder.partition("/")
@@ -334,13 +412,14 @@ def build(
         if not isinstance(key, str) or not isinstance(value, str):
             raise TypeError("qualifier keys and values must be str")
         if not strict:
-            key = key.lower()
+            key = _ascii_lower(key)
+        if not value:
+            continue
         if key in clean_qualifiers:
             raise PurlError(f"qualifier {key!r} appears more than once")
-        if value:
-            clean_qualifiers[key] = value
+        clean_qualifiers[key] = value
     subpath_segments = _clean_segments(subpath.split("/"), "subpath", drop_dots=True) if subpath else []
-    return _finish(type, namespace_segments, name.strip("/"), version or None, clean_qualifiers, subpath_segments)
+    return _finish(type, namespace_segments, name, version or None, clean_qualifiers, subpath_segments)
 
 
 def is_registered_type(type: str) -> bool:
@@ -350,7 +429,7 @@ def is_registered_type(type: str) -> bool:
     generic rules, and implementations should report that the type is not
     registered. This library does not warn by itself; call this to decide.
     """
-    return type.lower() in TYPES
+    return _ascii_lower(type) in TYPES
 
 
 def canonicalize(purl: str, *, strict: bool = True) -> str:

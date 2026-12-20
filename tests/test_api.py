@@ -164,3 +164,106 @@ def test_registered_types() -> None:
     assert not is_registered_type("x-unregistered")
     assert parse("pkg:npm/x").type_is_registered
     assert not parse("pkg:x-unregistered/x").type_is_registered
+
+
+def test_permitted_patterns_use_ascii_classes() -> None:
+    assert is_valid("pkg:chrome-extension/" + "a" * 32 + "@1.2")
+    assert not is_valid("pkg:chrome-extension/" + "a" * 32 + "@\u0661.\u0662")
+
+
+def test_mlflow_without_a_usable_url_and_type_errors() -> None:
+    assert (
+        canonicalize("pkg:mlflow/Model@1?repository_url=not%20a%20url")
+        == "pkg:mlflow/Model@1?repository_url=not%20a%20url"
+    )
+    with pytest.raises(TypeError):
+        is_valid(None)  # type: ignore[arg-type]
+
+
+# Regression tests for the pre-release review (2026-12-20).
+
+
+@pytest.mark.parametrize(
+    "given", ["pkg:generic/\ud800", "pkg:generic/x#\ud800", "pkg:generic/x?a=\udfff", "pkg:\ud800/x"]
+)
+def test_lone_surrogates_are_purl_errors(given: str) -> None:
+    with pytest.raises(PurlError):
+        parse(given)
+    assert not is_valid(given)
+
+
+@pytest.mark.parametrize(
+    ("url", "lowercased"),
+    [
+        ("http://[x", False),
+        ("http://a%EF%BC%8Fb", False),
+        ("https://notdatabricks.example.com/", False),
+        ("https://databricks.com.evil.example/", False),
+        ("adb-1.azuredatabricks.net/api", True),
+        ("https://ADB-1.AzureDatabricks.NET/api", True),
+        ("https://dbc-1.cloud.databricks.com", True),
+        ("https://databricks.com/", True),
+        ("https://user@x.databricks.com:443/a", True),
+        ("https://x.databricks.com./", True),
+    ],
+)
+def test_mlflow_repository_urls(url: str, lowercased: bool) -> None:
+    purl = build("mlflow", "Model", qualifiers={"repository_url": url})
+    assert purl.name == ("model" if lowercased else "Model")
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("pkg:git/h/a%2F", "pkg:git/h/a"),
+        ("pkg:generic/a%2F", "pkg:generic/a"),
+        ("pkg:generic/%2Fa%2Fb%2F", "pkg:generic/a%2Fb"),
+    ],
+)
+def test_name_slashes(given: str, expected: str) -> None:
+    purl = parse(given)
+    assert str(purl) == expected
+    assert parse(str(purl)) == purl
+    assert build(**purl.to_dict()) == purl
+
+
+@pytest.mark.parametrize("given", ["pkg:git/h/%2F", "pkg:generic/%2F", "pkg:git/h//", "pkg:git/h/a/%2F/b"])
+def test_names_of_only_slashes(given: str) -> None:
+    with pytest.raises(PurlError):
+        parse(given)
+
+
+def test_git_build() -> None:
+    assert str(build("git", "a//b", namespace="h")) == "pkg:git/h/a/b"
+    with pytest.raises(PurlError):
+        build("git", "/", namespace="h/a")
+
+
+@pytest.mark.parametrize("suffix", ["%0A", "@1.2%0A", "@%D9%A1.%D9%A2"])
+def test_patterns_follow_ecma_262(suffix: str) -> None:
+    assert not is_valid("pkg:chrome-extension/" + "a" * 32 + suffix)
+
+
+def test_otp_subpath_is_lowercase() -> None:
+    assert canonicalize("pkg:otp/asn1#SRC/Asn1ct.erl") == "pkg:otp/asn1#src/asn1ct.erl"
+
+
+def test_empty_values_are_discarded_before_duplicate_checks() -> None:
+    for strict in (True, False):
+        assert canonicalize("pkg:generic/x?a=1&A=", strict=strict) == "pkg:generic/x?a=1"
+        assert canonicalize("pkg:generic/x?a=&a=b", strict=strict) == "pkg:generic/x?a=b"
+        assert canonicalize("pkg:generic/x?a=b&a=", strict=strict) == "pkg:generic/x?a=b"
+        assert str(build("generic", "x", qualifiers={"a": "1", "A": ""}, strict=strict)) == "pkg:generic/x?a=1"
+
+
+def test_ascii_only_case_folding() -> None:
+    kelvin = "K"
+    with pytest.raises(PurlError):
+        parse(f"pkg:generic/x?{kelvin}ey=v", strict=False)
+    with pytest.raises(PurlError):
+        parse(f"p{kelvin}g:generic/x")
+    assert not is_registered_type(f"hac{kelvin}age")
+
+
+def test_cpan_namespace_is_uppercase() -> None:
+    assert canonicalize("pkg:cpan/drolsky/DateTime@1.55") == "pkg:cpan/DROLSKY/DateTime@1.55"
