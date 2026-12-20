@@ -1,0 +1,7 @@
+{
+  "name": "score-packageurl-js",
+  "private": true,
+  "description": "Scores packageurl-js on ../../tests/spec. Not part of the published package.",
+  "scripts": { "score": "node score.cjs ../../tests/spec" },
+  "dependencies": { "packageurl-js": "2.0.1" }
+}

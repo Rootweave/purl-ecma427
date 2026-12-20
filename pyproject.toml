@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "purl-ecma427"
+dynamic = ["version"]
+description = "Package URL (PURL) parsing, building and validation conforming to ECMA-427 and the registered PURL type definitions"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Rootweave" }]
+keywords = ["purl", "package-url", "ecma-427", "sbom", "cyclonedx", "spdx", "vulnerability", "osv"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Rootweave/purl-ecma427"
+Issues = "https://github.com/Rootweave/purl-ecma427/issues"
+Changelog = "https://github.com/Rootweave/purl-ecma427/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+exclude = ["tests/spec/**/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src", "README.md"]
+addopts = ["--doctest-modules", "--doctest-glob=README.md", "--import-mode=importlib"]
+
+[tool.coverage.run]
+source = ["purl_ecma427"]
+branch = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.hatch.version]
+path = "src/purl_ecma427/__init__.py"

@@ -1,0 +1,9 @@
+[package]
+name = "score-rust-purl-crates"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[dependencies]
+packageurl = "=0.7.1"
+purl = "=0.2.0"
+serde_json = "1"
