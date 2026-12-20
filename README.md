@@ -98,6 +98,12 @@ Everything strict mode accepts, lenient mode accepts with the same result.
   `%` escapes and bytes that are not UTF-8 are errors.
 - In the version separator, only an `@` after the last `/` counts, so an
   unencoded npm scope (`pkg:npm/@babel/core`) parses.
+- An empty version (`pkg:pypi/x@`) is the same as no version.
+- Limitation: case folding uses Python's `str.lower()` (the Unicode version of the Python runtime), while ECMA-427 5.5
+  refers to Unicode 16.0. For the few code points whose case mapping differs
+  between Unicode versions (about 75, mostly letters added since Unicode 15),
+  the canonical form can differ between runtimes and from the other ports.
+  The next release ships pinned Unicode 16.0 case tables.
 
 ## Type-specific rules
 

@@ -267,3 +267,9 @@ def test_ascii_only_case_folding() -> None:
 
 def test_cpan_namespace_is_uppercase() -> None:
     assert canonicalize("pkg:cpan/drolsky/DateTime@1.55") == "pkg:cpan/DROLSKY/DateTime@1.55"
+
+
+def test_empty_version_is_no_version() -> None:
+    chrome = "pkg:chrome-extension/" + "a" * 32
+    assert canonicalize(chrome + "@") == chrome
+    assert canonicalize("pkg:pypi/x@") == "pkg:pypi/x"

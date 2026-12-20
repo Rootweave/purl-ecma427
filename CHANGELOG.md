@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- An empty version (`pkg:chrome-extension/<id>@`) counts as no version; it
+  used to fail the chrome-extension version pattern (found by the review of
+  the Rust port).
+- Documented that case folding follows the runtime's Unicode version
+  (pinned Unicode 16.0 tables are planned).
+
 ## 0.1.0 - 2026-12-20
 
 First release.

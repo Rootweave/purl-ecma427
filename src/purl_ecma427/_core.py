@@ -372,7 +372,8 @@ def parse(purl: str, *, strict: bool = True) -> PackageURL:
     at = remainder.rfind("@")
     version = None
     if at > last_slash:
-        version = _decode(remainder[at + 1 :], "version")
+        # An empty version ("pkg:x/y@") is the same as no version.
+        version = _decode(remainder[at + 1 :], "version") or None
         remainder = remainder[:at]
     remainder = remainder.rstrip("/")
     head, slash, name_raw = remainder.rpartition("/")
