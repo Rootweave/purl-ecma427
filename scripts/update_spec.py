@@ -5,6 +5,7 @@ Usage: python3 -I scripts/update_spec.py /path/to/purl-spec
 Writes src/purl_ecma427/_types.py (generated type rules) and tests/spec/ (the
 test-case JSON files), and records the purl-spec commit in both. The purl-spec
 repository is MIT licensed; its license is copied to tests/spec/LICENSE.
+Afterwards run `uvx ruff format src/purl_ecma427/_types.py` (the committed file is formatted).
 """
 
 import json

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Registered types of purl-spec 7c32581 (2026-12-23): the new `nix` type
+  (namespace lowercased, name case-sensitive; qualifiers `flakeref`, `commit`,
+  `system`, `output`). The official suite's 17 nix cases pass.
+
 ## 0.1.1 - 2026-12-20
 
 - Case folding now uses Unicode 16.0 case tables shipped with the package
